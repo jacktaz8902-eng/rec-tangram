@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#111417">
+<title>녹취 파일 보관함</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #111417;
+    --card: #1b1f24;
+    --line: #2c3238;
+    --text: #e8ebee;
+    --sub: #9aa3ab;
+    --faint: #6b747c;
+    --accent: #e0a63a;
+    --red: #d64541;
+    --ok: #3fb67a;
+    --board: #f3f1ec;
+    --shadow: #3b4148;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; padding: calc(14px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
+
+  .head { display: flex; align-items: center; gap: 12px; margin: 2px 4px 14px; }
+  .rec { width: 42px; height: 42px; border-radius: 12px; background: #2a2016; display: grid; place-items: center; flex: none; }
+  .rec svg { width: 22px; height: 22px; }
+  .head .k { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .14em; color: var(--accent); }
+  .head h1 { font-size: 18px; margin: 2px 0 0; letter-spacing: -.01em; }
+  .head .lock { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--red); border: 1px solid currentColor; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .head .lock.open { color: var(--ok); }
+
+  .steps { display: flex; gap: 8px; margin: 0 0 12px; }
+  .step { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; }
+  .step .n { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--faint); }
+  .step .t { font-size: 14px; font-weight: 700; margin-top: 2px; color: var(--sub); }
+  .step.on { border-color: var(--accent); }
+  .step.on .t { color: var(--text); }
+  .step.done .t { color: var(--ok); }
+  .step.done .t::after { content: " ✓"; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .task { padding: 12px 14px 10px; }
+  .task h2 { font-size: 16px; margin: 0 0 4px; }
+  .task p { margin: 0; font-size: 13px; color: var(--sub); line-height: 1.5; }
+
+  .board-wrap { background: var(--board); position: relative; }
+  svg.board { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .target { fill: var(--shadow); }
+  .guide { stroke: rgba(255,255,255,.35); stroke-width: .04; stroke-dasharray: .14 .1; fill: none; }
+  .tray-line { stroke: #d6d2c8; stroke-width: .03; stroke-dasharray: .2 .15; }
+  .pc { stroke: rgba(0,0,0,.35); stroke-width: .03; stroke-linejoin: round; cursor: grab; }
+  .pc.sel { stroke: #111; stroke-width: .07; }
+
+  .tools { display: flex; gap: 8px; padding: 10px 12px 12px; }
+  .tools button {
+    flex: 1; font: inherit; font-size: 14px; font-weight: 600;
+    padding: 12px 6px; border-radius: 12px;
+    border: 1px solid var(--line); background: #242930; color: var(--text); cursor: pointer;
+  }
+  .tools button:active { background: #2e343c; }
+  .tools .reset { flex: .8; color: var(--sub); }
+
+  .clear {
+    position: absolute; inset: 0;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: rgba(17,20,23,.82); backdrop-filter: blur(2px);
+    text-align: center; padding: 20px;
+  }
+  .clear.on { display: flex; animation: pop .3s ease; }
+  @keyframes pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+  .clear .big { font-size: 22px; font-weight: 700; }
+  .clear p { margin: 0; color: var(--sub); font-size: 14px; }
+  .btn {
+    font: inherit; font-size: 16px; font-weight: 700; text-decoration: none;
+    padding: 14px 22px; border-radius: 12px; border: 0; cursor: pointer;
+    background: var(--accent); color: #1b1408; display: inline-flex; align-items: center; gap: 8px;
+  }
+
+  .reward { display: none; margin-top: 14px; background: var(--card); border: 1px solid var(--ok); border-radius: 16px; padding: 18px 16px; }
+  .reward.on { display: block; animation: pop .3s ease; }
+  .reward .k { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .14em; color: var(--ok); }
+  .reward h3 { margin: 6px 0 4px; font-size: 18px; }
+  .reward p { margin: 0 0 14px; font-size: 13px; color: var(--sub); line-height: 1.5; }
+  .wave { display: flex; align-items: center; gap: 3px; height: 34px; margin: 0 0 14px; }
+  .wave i { flex: 1; background: #3a4149; border-radius: 2px; }
+  .reward .btn { width: 100%; justify-content: center; background: var(--ok); color: #06210f; }
+
+  .foot { text-align: center; font-size: 11px; color: var(--faint); margin-top: 14px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <div class="rec" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#e0a63a" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </div>
+    <div>
+      <div class="k">REC · 녹취 파일</div>
+      <h1>안의사 ↔ 명원장</h1>
+    </div>
+    <span class="lock" id="lockTag">잠김</span>
+  </header>
+
+  <div class="steps">
+    <div class="step on" id="st1"><div class="n">STEP 1</div><div class="t">쉬움</div></div>
+    <div class="step" id="st2"><div class="n">STEP 2</div><div class="t">보통</div></div>
+  </div>
+
+  <section class="card">
+    <div class="task">
+      <h2 id="taskTitle"></h2>
+      <p id="taskDesc"></p>
+    </div>
+    <div class="board-wrap">
+      <svg class="board" id="board" viewBox="0 0 10 14" aria-label="칠교 퍼즐 판"></svg>
+      <div class="clear" id="clear">
+        <div class="big" id="clearTitle"></div>
+        <p id="clearDesc"></p>
+        <button class="btn" id="clearBtn" type="button"></button>
+      </div>
+    </div>
+    <div class="tools">
+      <button id="rotBtn" type="button">↻ 회전</button>
+      <button id="flipBtn" type="button">⇋ 뒤집기</button>
+      <button id="resetBtn" class="reset" type="button">처음으로</button>
+    </div>
+  </section>
+
+  <section class="reward" id="reward">
+    <div class="k">UNLOCKED</div>
+    <h3>녹취 파일 열람 가능</h3>
+    <p>안의사와 명원장의 대화가 녹음된 파일입니다.</p>
+    <div class="wave" id="wave" aria-hidden="true"></div>
+    <a class="btn" id="listen" href="#" target="_blank" rel="noopener">▶ 녹취록 듣기</a>
+  </section>
+
+  <p class="foot">조각을 끌어서 옮기고, 한 번 누르면 45° 회전합니다.<br>7개 조각을 모두 써서 회색 그림자를 빈틈없이 채우세요.</p>
+</div>
+
+<script>
+// ---------- pieces (canonical shapes; every vertex on the integer grid) ----------
+const SHAPES = {
+  L: [[0,0],[4,0],[2,2]],          // large triangle
+  M: [[0,0],[2,0],[0,2]],          // medium triangle
+  S: [[0,0],[2,0],[1,1]],          // small triangle
+  Q: [[0,0],[1,-1],[2,0],[1,1]],   // square
+  P: [[0,0],[1,-1],[3,-1],[2,0]],  // parallelogram
+};
+const PIECES = [
+  { id: 'L1', shape: 'L', color: '#d9534f', start: [0, 8.5, 0] },
+  { id: 'L2', shape: 'L', color: '#3d7dd8', start: [5.5, 8.5, 0] },
+  { id: 'M',  shape: 'M', color: '#e8a33d', start: [0.5, 11, 0] },
+  { id: 'S1', shape: 'S', color: '#43a36b', start: [3, 11, 0] },
+  { id: 'S2', shape: 'S', color: '#8a5cc7', start: [3, 12.5, 0] },
+  { id: 'Q',  shape: 'Q', color: '#e06aa0', start: [8, 11.5, 0] },
+  { id: 'P',  shape: 'P', color: '#2bb0b8', start: [5, 13.3, 0] },
+];
+
+// ---------- stages ----------
+const STAGES = [
+  {
+    title: '1단계 · 정사각형',
+    desc: '점선 안내선을 따라 7조각으로 정사각형을 완성하세요.',
+    outline: [[0,0],[4,0],[4,4],[0,4]],
+    offset: [3, 2],
+    guides: [ // the solution's inner edges (easy mode)
+      [[0,0],[2,2]], [[4,0],[2,2]], [[2,2],[0,4]], [[3,1],[4,2]], [[2,2],[3,1]],
+      [[2,2],[3,3]], [[3,3],[4,2]], [[1,3],[3,3]], [[1,3],[2,2]], [[2,4],[3,3]], [[2,4],[1,3]],
+    ],
+  },
+  {
+    title: '2단계 · 방패',
+    desc: '안내선이 없습니다. 7조각으로 방패 모양을 채우세요.',
+    outline: [[0,0],[2,2],[4,0],[4,4],[2,6],[0,4]],
+    offset: [3, 1],
+    guides: [],
+  },
+];
+
+// Link to the recording, lightly obfuscated so it isn't sitting in the source as plain text.
+const LINK_X = 'CxwdHBRDQAJTEQEfCUkeAEJQDw1HDwgUQElFCh4MQwEWA0lSERtGXTcrPGxFWwQoOwUaOXsPVAoNWx4XWR4OCCo+PQMmBEdR';
+const KEY = 'chilgyo-7';
+function link() {
+  const b = atob(LINK_X); let s = '';
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b.charCodeAt(i) ^ KEY.charCodeAt(i % KEY.length));
+  return s;
+}
+
+// ---------- geometry ----------
+const C45 = Math.SQRT1_2;
+function rel(pc) {
+  const k = pc.rot % 8, c = [1, C45, 0, -C45, -1, -C45, 0, C45][k], s = [0, C45, 1, C45, 0, -C45, -1, -C45][k];
+  return SHAPES[pc.shape].map(([x, y]) => { if (pc.flip) x = -x; return [x * c - y * s, x * s + y * c]; });
+}
+const world = pc => rel(pc).map(([x, y]) => [x + pc.x, y + pc.y]);
+const centroid = v => [v.reduce((a, p) => a + p[0], 0) / v.length, v.reduce((a, p) => a + p[1], 0) / v.length];
+function inside(pt, poly) {
+  let r = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) r = !r;
+  }
+  return r;
+}
+// One sample point in each quarter of every unit cell (cells cut by both diagonals).
+// Shapes with integer vertices and 0/45/90° edges never cut a quarter, so this check is exact.
+const QUARTERS = [[.2, .4], [.4, .8], [.6, .2], [.8, .6]];
+
+// ---------- state & rendering ----------
+const svg = document.getElementById('board');
+const NS = 'http://www.w3.org/2000/svg';
+let stage = 0, pieces = [], sel = null, solved = false;
+
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+const pts = v => v.map(p => p[0].toFixed(3) + ',' + p[1].toFixed(3)).join(' ');
+const target = () => STAGES[stage].outline.map(([x, y]) => [x + STAGES[stage].offset[0], y + STAGES[stage].offset[1]]);
+
+function setup() {
+  const st = STAGES[stage];
+  document.getElementById('taskTitle').textContent = st.title;
+  document.getElementById('taskDesc').textContent = st.desc;
+  document.getElementById('st1').className = 'step' + (stage === 0 ? ' on' : ' done');
+  document.getElementById('st2').className = 'step' + (stage === 1 ? ' on' : '');
+  pieces = PIECES.map(p => ({ id: p.id, shape: p.shape, color: p.color, x: p.start[0], y: p.start[1], rot: p.start[2], flip: false }));
+  sel = null; solved = false;
+  document.getElementById('clear').classList.remove('on');
+  if (stage === 0) {
+    const lt = document.getElementById('lockTag'); lt.textContent = '잠김'; lt.classList.remove('open');
+    document.getElementById('reward').classList.remove('on');
+  }
+  draw();
+}
+
+function draw() {
+  svg.innerHTML = '';
+  el('line', { x1: 0, y1: 8, x2: 10, y2: 8, class: 'tray-line' }, svg);
+  el('polygon', { points: pts(target()), class: 'target' }, svg);
+  const [ox, oy] = STAGES[stage].offset;
+  STAGES[stage].guides.forEach(([a, b]) => el('line', { x1: a[0] + ox, y1: a[1] + oy, x2: b[0] + ox, y2: b[1] + oy, class: 'guide' }, svg));
+  pieces.forEach(pc => {
+    const g = el('polygon', { points: pts(world(pc)), fill: pc.color, class: 'pc' + (pc === sel ? ' sel' : ''), 'data-id': pc.id }, svg);
+    g.style.opacity = solved ? 1 : .94;
+  });
+}
+
+function snap(pc) {
+  pc.x = Math.round(pc.x); pc.y = Math.round(pc.y);
+  // keep the piece on the board
+  const v = world(pc), minX = Math.min(...v.map(p => p[0])), maxX = Math.max(...v.map(p => p[0]));
+  const minY = Math.min(...v.map(p => p[1])), maxY = Math.max(...v.map(p => p[1]));
+  if (minX < 0) pc.x += Math.ceil(-minX); if (maxX > 10) pc.x -= Math.ceil(maxX - 10);
+  if (minY < 0) pc.y += Math.ceil(-minY); if (maxY > 14) pc.y -= Math.ceil(maxY - 14);
+}
+function turn(pc, fn) {
+  const c = centroid(world(pc)); fn(pc);
+  const n = centroid(rel(pc)); pc.x = c[0] - n[0]; pc.y = c[1] - n[1]; snap(pc);
+}
+const rotate = pc => turn(pc, p => p.rot = (p.rot + 1) % 8);
+const flip = pc => turn(pc, p => p.flip = !p.flip);
+
+function check() {
+  const tgt = target(), polys = pieces.map(world);
+  for (let cx = 0; cx < 10; cx++) for (let cy = 0; cy < 14; cy++) for (const [qx, qy] of QUARTERS) {
+    const p = [cx + qx, cy + qy];
+    const want = inside(p, tgt) ? 1 : 0;
+    let n = 0; for (const poly of polys) if (inside(p, poly)) n++;
+    if (n !== want) return false;
+  }
+  return true;
+}
+
+function after() {
+  draw();
+  if (!solved && check()) win();
+}
+function win() {
+  solved = true; sel = null; draw();
+  const box = document.getElementById('clear');
+  if (stage === 0) {
+    document.getElementById('clearTitle').textContent = '1단계 완료';
+    document.getElementById('clearDesc').textContent = '이제 안내선 없이 맞춰야 합니다.';
+    document.getElementById('clearBtn').textContent = '2단계로 →';
+    document.getElementById('clearBtn').onclick = () => { stage = 1; setup(); };
+  } else {
+    document.getElementById('clearTitle').textContent = '잠금 해제';
+    document.getElementById('clearDesc').textContent = '녹취 파일이 열렸습니다.';
+    document.getElementById('clearBtn').textContent = '녹취록 보기 ↓';
+    document.getElementById('clearBtn').onclick = () => document.getElementById('reward').scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('st2').className = 'step done';
+    const lt = document.getElementById('lockTag'); lt.textContent = '열림'; lt.classList.add('open');
+    document.getElementById('listen').href = link();
+    document.getElementById('reward').classList.add('on');
+  }
+  box.classList.add('on');
+}
+
+// ---------- input ----------
+function toUnits(e) {
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y];
+}
+let drag = null;
+svg.addEventListener('pointerdown', e => {
+  if (solved) return;
+  const id = e.target.getAttribute && e.target.getAttribute('data-id');
+  if (!id) return;
+  const pc = pieces.find(p => p.id === id);
+  pieces.splice(pieces.indexOf(pc), 1); pieces.push(pc); // bring to front
+  sel = pc;
+  const [ux, uy] = toUnits(e);
+  drag = { pc, sx: ux, sy: uy, px: pc.x, py: pc.y, moved: false, t: Date.now() };
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+  draw();
+  e.preventDefault();
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const [ux, uy] = toUnits(e);
+  const dx = ux - drag.sx, dy = uy - drag.sy;
+  if (Math.hypot(dx, dy) > .12) drag.moved = true;
+  drag.pc.x = drag.px + dx; drag.pc.y = drag.py + dy;
+  draw();
+});
+function endDrag() {
+  if (!drag) return;
+  const { pc, moved, t } = drag; drag = null;
+  if (!moved && Date.now() - t < 400) rotate(pc); else snap(pc);
+  after();
+}
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+svg.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+
+document.getElementById('rotBtn').onclick = () => { if (!solved) { rotate(sel || pieces[pieces.length - 1]); after(); } };
+document.getElementById('flipBtn').onclick = () => { if (!solved) { flip(sel || pieces[pieces.length - 1]); after(); } };
+document.getElementById('resetBtn').onclick = () => setup();
+
+// decorative waveform
+const wave = document.getElementById('wave');
+for (let i = 0; i < 40; i++) { const b = document.createElement('i'); b.style.height = (20 + Math.abs(Math.sin(i * 1.7) * 60 + Math.sin(i * .6) * 20)) + '%'; wave.appendChild(b); }
+
+setup();
+</script>
+</body>
+</html>
